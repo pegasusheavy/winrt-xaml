@@ -41,60 +41,28 @@ cargo package --allow-dirty
 
 ## Publishing Steps
 
-### Step 1: Login to crates.io
+### Steps 1-4: Push the tag; CI publishes
+
+Publishing is done by `.github/workflows/release.yml` with crates.io Trusted
+Publishing (OIDC): no crates.io token is needed locally or stored in CI. After
+the release branch is merged into `main`, tag the merge commit and push the tag:
 
 ```bash
-cargo login
+git checkout main && git pull
+git tag -a v1.0.0 -m "Release v1.0.0"
+git push origin v1.0.0
 ```
 
-You'll need your crates.io API token. Get it from: https://crates.io/settings/tokens
+The workflow runs on Windows in the `crates-io` environment. It refuses a tag
+that does not match `winrt-xaml`'s version in `Cargo.toml` or is not on `main`,
+then publishes every crate whose version is not on crates.io yet:
+`winrt-xaml-macros` first, then `winrt-xaml`. A re-run skips what is already
+published.
 
-### Step 2: Publish the Macro Crate First
-
-The main crate depends on `winrt-xaml-macros`, so publish it first:
-
-```bash
-cd winrt-xaml-macros
-cargo publish --dry-run
-# Review the output, then:
-cargo publish
-cd ..
-```
-
-**Wait 2-3 minutes** for the crate to be available on crates.io before proceeding.
-
-### Step 3: Update Main Crate Dependency
-
-Update `Cargo.toml` to use the published macro crate:
-
-```toml
-[dependencies]
-winrt-xaml-macros = { version = "0.3.0", path = "winrt-xaml-macros" }
-```
-
-Change to:
-
-```toml
-[dependencies]
-winrt-xaml-macros = "0.3.0"
-```
-
-Commit this change:
-
-```bash
-git add Cargo.toml
-git commit -m "chore: Use published winrt-xaml-macros from crates.io"
-git push origin main
-git push origin develop
-```
-
-### Step 4: Publish the Main Crate
-
-```bash
-cargo publish --dry-run
-# Review the output, verify all files are included
-cargo publish
-```
+Keep the `winrt-xaml-macros` dependency in `Cargo.toml` as
+`{ version = "...", path = "winrt-xaml-macros" }`: crates.io uses the version,
+local builds use the path. When `winrt-xaml-macros` gets a new version,
+update that dependency version too.
 
 ### Step 5: Create GitHub Release
 
@@ -214,7 +182,7 @@ git push -u origin release/v0.4.0
 git checkout main
 git tag -a v0.4.0 -m "Release v0.4.0"
 git push origin v0.4.0
-# Publish to crates.io
+# The tag push publishes to crates.io (see Steps 1-4)
 ```
 
 ## Support
